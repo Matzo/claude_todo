@@ -141,6 +141,34 @@
       font-size: 18px;
       opacity: 0.8;
     }
+
+    .filter-section {
+      display: flex;
+      gap: 10px;
+      margin-bottom: 20px;
+    }
+
+    .filter-btn {
+      flex: 1;
+      padding: 10px;
+      font-size: 14px;
+      background: rgba(255,255,255,0.2);
+      color: white;
+      border: none;
+      border-radius: 8px;
+      cursor: pointer;
+      transition: background 0.3s;
+    }
+
+    .filter-btn:hover {
+      background: rgba(255,255,255,0.3);
+    }
+
+    .filter-btn.active {
+      background: white;
+      color: #667eea;
+      font-weight: bold;
+    }
   </style>
 </head>
 <body>
@@ -152,6 +180,12 @@
       <button id="add-btn">追加</button>
     </div>
 
+    <div class="filter-section">
+      <button class="filter-btn" data-filter="all">すべて</button>
+      <button class="filter-btn active" data-filter="active">未完了</button>
+      <button class="filter-btn" data-filter="completed">完了</button>
+    </div>
+
     <ul class="todo-list" id="todo-list"></ul>
 
     <div class="stats" id="stats"></div>
@@ -161,11 +195,15 @@
     // ローカルストレージのキー
     const STORAGE_KEY = 'todos';
 
+    // 現在のフィルター状態
+    let currentFilter = 'active';
+
     // DOM要素
     const todoInput = document.getElementById('todo-input');
     const addBtn = document.getElementById('add-btn');
     const todoList = document.getElementById('todo-list');
     const stats = document.getElementById('stats');
+    const filterBtns = document.querySelectorAll('.filter-btn');
 
     // TODOデータを取得
     function getTodos() {
@@ -218,32 +256,60 @@
       render();
     }
 
+    // フィルターに基づいてTODOを取得
+    function getFilteredTodos() {
+      const todos = getTodos();
+      switch (currentFilter) {
+        case 'active':
+          return todos.filter(t => !t.completed);
+        case 'completed':
+          return todos.filter(t => t.completed);
+        default:
+          return todos;
+      }
+    }
+
+    // フィルターを変更
+    function setFilter(filter) {
+      currentFilter = filter;
+      filterBtns.forEach(btn => {
+        btn.classList.toggle('active', btn.dataset.filter === filter);
+      });
+      render();
+    }
+
     // 画面を描画
     function render() {
-      const todos = getTodos();
+      const allTodos = getTodos();
+      const filteredTodos = getFilteredTodos();
 
-      if (todos.length === 0) {
+      if (allTodos.length === 0) {
         todoList.innerHTML = '<div class="empty-message">タスクがありません</div>';
         stats.textContent = '';
         return;
       }
 
-      todoList.innerHTML = todos.map(todo => `
-        <li class="todo-item ${todo.completed ? 'completed' : ''}" onclick="toggleTodo('${todo.id}')">
-          <input
-            type="checkbox"
-            class="todo-checkbox"
-            ${todo.completed ? 'checked' : ''}
-            onclick="event.stopPropagation()"
-            onchange="toggleTodo('${todo.id}')"
-          >
-          <span class="todo-text">${escapeHtml(todo.text)}</span>
-          <button class="delete-btn" onclick="event.stopPropagation(); deleteTodo('${todo.id}')">削除</button>
-        </li>
-      `).join('');
+      if (filteredTodos.length === 0) {
+        const message = currentFilter === 'active' ? '未完了のタスクはありません' : '完了したタスクはありません';
+        todoList.innerHTML = `<div class="empty-message">${message}</div>`;
+      } else {
+        todoList.innerHTML = filteredTodos.map(todo => `
+          <li class="todo-item ${todo.completed ? 'completed' : ''}" onclick="toggleTodo('${todo.id}')">
+            <input
+              type="checkbox"
+              class="todo-checkbox"
+              ${todo.completed ? 'checked' : ''}
+              onclick="event.stopPropagation()"
+              onchange="toggleTodo('${todo.id}')"
+            >
+            <span class="todo-text">${escapeHtml(todo.text)}</span>
+            <button class="delete-btn" onclick="event.stopPropagation(); deleteTodo('${todo.id}')">削除</button>
+          </li>
+        `).join('');
+      }
 
-      const completedCount = todos.filter(t => t.completed).length;
-      stats.textContent = `${completedCount} / ${todos.length} 完了`;
+      const completedCount = allTodos.filter(t => t.completed).length;
+      stats.textContent = `${completedCount} / ${allTodos.length} 完了`;
     }
 
     // HTMLエスケープ
@@ -257,6 +323,9 @@
     addBtn.addEventListener('click', addTodo);
     todoInput.addEventListener('keypress', (e) => {
       if (e.key === 'Enter') addTodo();
+    });
+    filterBtns.forEach(btn => {
+      btn.addEventListener('click', () => setFilter(btn.dataset.filter));
     });
 
     // 初期描画

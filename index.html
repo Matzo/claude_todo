@@ -1,0 +1,266 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>TODO App</title>
+  <style>
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+    }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+      min-height: 100vh;
+      padding: 40px 20px;
+    }
+
+    .container {
+      max-width: 500px;
+      margin: 0 auto;
+    }
+
+    h1 {
+      color: white;
+      text-align: center;
+      margin-bottom: 30px;
+      font-size: 2.5rem;
+      text-shadow: 2px 2px 4px rgba(0,0,0,0.2);
+    }
+
+    .input-section {
+      display: flex;
+      gap: 10px;
+      margin-bottom: 20px;
+    }
+
+    #todo-input {
+      flex: 1;
+      padding: 15px 20px;
+      font-size: 16px;
+      border: none;
+      border-radius: 10px;
+      box-shadow: 0 4px 6px rgba(0,0,0,0.1);
+      outline: none;
+    }
+
+    #todo-input:focus {
+      box-shadow: 0 4px 12px rgba(0,0,0,0.2);
+    }
+
+    #add-btn {
+      padding: 15px 25px;
+      font-size: 16px;
+      background: #4CAF50;
+      color: white;
+      border: none;
+      border-radius: 10px;
+      cursor: pointer;
+      transition: background 0.3s, transform 0.2s;
+      box-shadow: 0 4px 6px rgba(0,0,0,0.1);
+    }
+
+    #add-btn:hover {
+      background: #45a049;
+      transform: translateY(-2px);
+    }
+
+    .todo-list {
+      list-style: none;
+    }
+
+    .todo-item {
+      display: flex;
+      align-items: center;
+      gap: 15px;
+      background: white;
+      padding: 15px 20px;
+      border-radius: 10px;
+      margin-bottom: 10px;
+      box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+      transition: transform 0.2s, box-shadow 0.2s;
+      cursor: pointer;
+      user-select: none;
+    }
+
+    .todo-item:hover {
+      background: #f0f4ff;
+      box-shadow: 0 4px 8px rgba(0,0,0,0.15);
+    }
+
+    .todo-item.completed .todo-text {
+      text-decoration: line-through;
+      color: #888;
+    }
+
+    .todo-checkbox {
+      width: 22px;
+      height: 22px;
+      cursor: pointer;
+      accent-color: #667eea;
+    }
+
+    .todo-text {
+      flex: 1;
+      font-size: 16px;
+      color: #333;
+      cursor: pointer;
+      user-select: none;
+    }
+
+    .delete-btn {
+      background: #ff5252;
+      color: white;
+      border: none;
+      padding: 8px 15px;
+      border-radius: 6px;
+      cursor: pointer;
+      font-size: 14px;
+      transition: background 0.3s;
+    }
+
+    .delete-btn:hover {
+      background: #ff1744;
+    }
+
+    .stats {
+      text-align: center;
+      color: white;
+      margin-top: 20px;
+      font-size: 14px;
+      opacity: 0.9;
+    }
+
+    .empty-message {
+      text-align: center;
+      color: white;
+      padding: 40px;
+      font-size: 18px;
+      opacity: 0.8;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <h1>TODO App</h1>
+
+    <div class="input-section">
+      <input type="text" id="todo-input" placeholder="新しいタスクを入力...">
+      <button id="add-btn">追加</button>
+    </div>
+
+    <ul class="todo-list" id="todo-list"></ul>
+
+    <div class="stats" id="stats"></div>
+  </div>
+
+  <script>
+    // ローカルストレージのキー
+    const STORAGE_KEY = 'todos';
+
+    // DOM要素
+    const todoInput = document.getElementById('todo-input');
+    const addBtn = document.getElementById('add-btn');
+    const todoList = document.getElementById('todo-list');
+    const stats = document.getElementById('stats');
+
+    // TODOデータを取得
+    function getTodos() {
+      const data = localStorage.getItem(STORAGE_KEY);
+      return data ? JSON.parse(data) : [];
+    }
+
+    // TODOデータを保存
+    function saveTodos(todos) {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(todos));
+    }
+
+    // ユニークIDを生成
+    function generateId() {
+      return Date.now().toString(36) + Math.random().toString(36).substr(2);
+    }
+
+    // TODOを追加
+    function addTodo() {
+      const text = todoInput.value.trim();
+      if (!text) return;
+
+      const todos = getTodos();
+      todos.push({
+        id: generateId(),
+        text: text,
+        completed: false,
+        createdAt: new Date().toISOString()
+      });
+      saveTodos(todos);
+      todoInput.value = '';
+      render();
+    }
+
+    // TODOの完了状態を切り替え
+    function toggleTodo(id) {
+      const todos = getTodos();
+      const todo = todos.find(t => t.id === id);
+      if (todo) {
+        todo.completed = !todo.completed;
+        saveTodos(todos);
+        render();
+      }
+    }
+
+    // TODOを削除
+    function deleteTodo(id) {
+      const todos = getTodos().filter(t => t.id !== id);
+      saveTodos(todos);
+      render();
+    }
+
+    // 画面を描画
+    function render() {
+      const todos = getTodos();
+
+      if (todos.length === 0) {
+        todoList.innerHTML = '<div class="empty-message">タスクがありません</div>';
+        stats.textContent = '';
+        return;
+      }
+
+      todoList.innerHTML = todos.map(todo => `
+        <li class="todo-item ${todo.completed ? 'completed' : ''}" onclick="toggleTodo('${todo.id}')">
+          <input
+            type="checkbox"
+            class="todo-checkbox"
+            ${todo.completed ? 'checked' : ''}
+            onclick="event.stopPropagation()"
+            onchange="toggleTodo('${todo.id}')"
+          >
+          <span class="todo-text">${escapeHtml(todo.text)}</span>
+          <button class="delete-btn" onclick="event.stopPropagation(); deleteTodo('${todo.id}')">削除</button>
+        </li>
+      `).join('');
+
+      const completedCount = todos.filter(t => t.completed).length;
+      stats.textContent = `${completedCount} / ${todos.length} 完了`;
+    }
+
+    // HTMLエスケープ
+    function escapeHtml(text) {
+      const div = document.createElement('div');
+      div.textContent = text;
+      return div.innerHTML;
+    }
+
+    // イベントリスナー
+    addBtn.addEventListener('click', addTodo);
+    todoInput.addEventListener('keypress', (e) => {
+      if (e.key === 'Enter') addTodo();
+    });
+
+    // 初期描画
+    render();
+  </script>
+</body>
+</html>
